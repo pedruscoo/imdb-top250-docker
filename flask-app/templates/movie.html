@@ -1,0 +1,40 @@
+<!-- flask-app/templates/movie.html -->
+{% extends "base.html" %}
+
+{% block title %}{{ movie.title }} ({{ movie.year }}) - IMDb Top 250{% endblock %}
+
+{% block content %}
+<a href="/">← Volver al catálogo</a>
+
+<div style="margin-top: 20px;">
+    <div style="display: grid; grid-template-columns: 300px 1fr; gap: 30px;">
+        <!-- Poster -->
+        <div>
+            {% if movie.image_url and movie.image_url != 'nan' %}
+            <img src="{{ movie.image_url }}" alt="{{ movie.title }}" style="width: 100%; border-radius: 8px;">
+            {% else %}
+            <div style="width: 100%; height: 400px; background: #ddd; display: flex; align-items: center; justify-content: center; border-radius: 8px;">
+                🎬 No image available
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- Información -->
+        <div>
+            <h2>{{ movie.title }} ({{ movie.year }})</h2>
+            <p><strong>Ranking IMDb:</strong> #{{ movie.rank }}</p>
+            <p><strong>Rating:</strong> ⭐ {{ movie.rating }}/10</p>
+            <p><strong>Duración:</strong> {{ movie.duration }}</p>
+            <p><strong>Géneros:</strong> {{ movie.genres }}</p>
+            <p><strong>Certificado:</strong> {{ movie.certificate }}</p>
+            
+            {% if movie.imdb_url and movie.imdb_url != 'nan' %}
+            <p><strong>IMDb:</strong> <a href="{{ movie.imdb_url }}" target="_blank">Ver en IMDb</a></p>
+            {% endif %}
+            
+            <h3>Sinopsis</h3>
+            <p>{{ movie.description or 'No hay descripción disponible.' }}</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

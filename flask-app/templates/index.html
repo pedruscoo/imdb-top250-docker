@@ -1,0 +1,67 @@
+<!-- flask-app/templates/index.html -->
+{% extends "base.html" %}
+
+{% block content %}
+<div>
+    <input type="text" id="searchInput" class="search-box" placeholder="Buscar películas...">
+    <button onclick="searchMovies()">Buscar</button>
+    <select id="genreSelect" onchange="searchMovies()">
+        <option value="">Todos los géneros</option>
+        <option value="Action">Acción</option>
+        <option value="Comedy">Comedia</option>
+        <option value="Drama">Drama</option>
+        <option value="Horror">Terror</option>
+        <option value="Science Fiction">Ciencia Ficción</option>
+    </select>
+</div>
+
+<div id="moviesContainer">
+    <!-- Las películas se cargarán aquí con JavaScript -->
+</div>
+
+<script>
+function loadMovies(page = 1) {
+    fetch(`/movies?page=${page}`)
+        .then(response => response.json())
+        .then(data => {
+            displayMovies(data.movies);
+        });
+}
+
+function searchMovies() {
+    const query = document.getElementById('searchInput').value;
+    const genre = document.getElementById('genreSelect').value;
+    
+    const params = new URLSearchParams();
+    if (query) params.append('q', query);
+    if (genre) params.append('genre', genre);
+    
+    fetch(`/search?${params}`)
+        .then(response => response.json())
+        .then(data => {
+            displayMovies(data.movies);
+        });
+}
+
+function displayMovies(movies) {
+    const container = document.getElementById('moviesContainer');
+    container.innerHTML = '';
+    
+    movies.forEach(movie => {
+        const movieElement = document.createElement('div');
+        movieElement.className = 'movie-card';
+        movieElement.innerHTML = `
+            <h3><a href="/movies/${movie.id}">${movie.title}</a></h3>
+            <p><strong>Géneros:</strong> ${movie.genres || 'N/A'}</p>
+            <p><strong>Fecha:</strong> ${movie.release_date || 'N/A'}</p>
+            <p><strong>Rating:</strong> ${movie.vote_average || 'N/A'}/10</p>
+            <p><strong>Votos:</strong> ${movie.vote_count || 0}</p>
+        `;
+        container.appendChild(movieElement);
+    });
+}
+
+// Cargar películas al iniciar
+loadMovies();
+</script>
+{% endblock %}
