@@ -51,11 +51,11 @@ function displayMovies(movies) {
         const movieElement = document.createElement('div');
         movieElement.className = 'movie-card';
         movieElement.innerHTML = `
-            <h3><a href="/movies/${movie.id}">${movie.title}</a></h3>
+            <h3><a href="/movies/${movie.rank}">${movie.title}</a></h3>
             <p><strong>Géneros:</strong> ${movie.genres || 'N/A'}</p>
-            <p><strong>Fecha:</strong> ${movie.release_date || 'N/A'}</p>
-            <p><strong>Rating:</strong> ${movie.vote_average || 'N/A'}/10</p>
-            <p><strong>Votos:</strong> ${movie.vote_count || 0}</p>
+            <p><strong>Año:</strong> ${movie.year || 'N/A'}</p>
+            <p><strong>Rating:</strong> ${movie.rating || 'N/A'}/10</p>
+            <p><strong>Duracións:</strong> ${movie.duration || 0}</p>
         `;
         container.appendChild(movieElement);
     });

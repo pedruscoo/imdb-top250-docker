@@ -29,6 +29,7 @@ services:
     build: ./flask-app
     volumes:
       - ./flask-app:/app
+      - ./data:/data
     environment:
       DATABASE_URL: postgresql://movieuser:moviepass123@postgres:5432/moviesdb
     expose:

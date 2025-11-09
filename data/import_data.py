@@ -5,18 +5,16 @@ import psycopg2
 def import_movies():
     print("Leyendo dataset IMDb Top 250...")
     
-    # Leer el dataset
     try:
-        df = pd.read_csv('data/imdb_top_250.csv')
+        df = pd.read_csv('/data/imdb_top_250.csv')
         print(f"Dataset cargado: {len(df)} películas encontradas")
     except Exception as e:
         print(f"Error leyendo el archivo: {e}")
         return
 
-    # Conectar a PostgreSQL
     try:
         conn = psycopg2.connect(
-            host='localhost',
+            host='postgres',
             database='moviesdb',
             user='movieuser',
             password='moviepass123',
@@ -28,7 +26,6 @@ def import_movies():
         print(f"Error conectando a la base de datos: {e}")
         return
 
-    # Insertar datos
     successful = 0
     
     for index, row in df.iterrows():
@@ -46,7 +43,7 @@ def import_movies():
                 str(row['Genres']),
                 str(row['Certificate']),
                 str(row['Description']),
-                str(row['IMDb URL']),
+                str(row['Movie URL']),
                 str(row['Image URL'])
             ))
             successful += 1
