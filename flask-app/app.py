@@ -1,4 +1,3 @@
-# flask-app/app.py
 import os
 import psycopg2
 from flask import Flask, render_template, request, jsonify
@@ -6,14 +5,28 @@ from flask import Flask, render_template, request, jsonify
 app = Flask(__name__)
 
 def get_db_connection():
+    try:
+        with open('/run/secrets/db_username', 'r') as f:
+            db_user = f.read().strip()
+        with open('/run/secrets/db_password', 'r') as f:
+            db_password = f.read().strip()
+        with open('/run/secrets/db_name', 'r') as f:
+            db_name = f.read().strip()
+        print(f"Using secrets: user={db_user}, db={db_name}")  # Para debug
+    except FileNotFoundError as e:
+        # Fallback para desarrollo sin secrets
+        db_user = 'movieuser'
+        db_password = 'moviepass123'
+        db_name = 'moviesdb'
+        print(f"Using fallback: {e}")  # Para debug
+    
     conn = psycopg2.connect(
         host='postgres',
-        database='moviesdb',
-        user='movieuser',
-        password='moviepass123'
+        database=db_name,
+        user=db_user,
+        password=db_password
     )
     return conn
-
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -133,6 +146,90 @@ def search_movies():
     
     return jsonify({'movies': movies})
 
+@app.route('/recommendations/<int:rank>')
+def get_recommendations(rank):
+    """Obtener películas recomendadas basadas en géneros similares"""
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        
+        # Obtener géneros de la película actual
+        cur.execute('SELECT genres FROM movies WHERE rank = %s', (rank,))
+        result = cur.fetchone()
+        
+        if not result:
+            return jsonify({'recommendations': []})
+        
+        current_genres = result[0] or ""
+        
+        # Extraer géneros individuales
+        genre_list = []
+        if current_genres and current_genres != 'nan':
+            genre_list = [genre.strip() for genre in current_genres.split(',')]
+        
+        # Si no hay géneros, devolver películas populares
+        if not genre_list:
+            cur.execute('''
+                SELECT rank, title, year, rating, genres, image_url 
+                FROM movies 
+                WHERE rank != %s
+                ORDER BY rating DESC 
+                LIMIT 4
+            ''', (rank,))
+        else:
+            # Buscar películas con géneros similares
+            recommendations = []
+            for genre in genre_list[:2]:  # Usar los 2 primeros géneros
+                cur.execute('''
+                    SELECT rank, title, year, rating, genres, image_url 
+                    FROM movies 
+                    WHERE genres LIKE %s AND rank != %s
+                    ORDER BY rating DESC 
+                    LIMIT 5
+                ''', (f'%{genre}%', rank))
+                
+                for row in cur.fetchall():
+                    recommendations.append({
+                        'rank': row[0],
+                        'title': row[1],
+                        'year': row[2],
+                        'rating': row[3],
+                        'genres': row[4],
+                        'image_url': row[5]
+                    })
+            
+            # Eliminar duplicados y limitar a 4 recomendaciones
+            unique_recommendations = []
+            seen_ranks = set()
+            
+            for movie in recommendations:
+                if movie['rank'] not in seen_ranks and len(unique_recommendations) < 4:
+                    unique_recommendations.append(movie)
+                    seen_ranks.add(movie['rank'])
+            
+            cur.close()
+            conn.close()
+            return jsonify({'recommendations': unique_recommendations})
+        
+        # Para el caso sin géneros
+        recommendations = []
+        for row in cur.fetchall():
+            recommendations.append({
+                'rank': row[0],
+                'title': row[1],
+                'year': row[2],
+                'rating': row[3],
+                'genres': row[4],
+                'image_url': row[5]
+            })
+        
+        cur.close()
+        conn.close()
+        return jsonify({'recommendations': recommendations})
+        
+    except Exception as e:
+        print(f"Error en recomendaciones: {e}")
+        return jsonify({'recommendations': []}), 500
 @app.route('/health')
 def health():
     return jsonify({'status': 'healthy'})

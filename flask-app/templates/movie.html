@@ -1,4 +1,3 @@
-<!-- flask-app/templates/movie.html -->
 {% extends "base.html" %}
 
 {% block title %}{{ movie.title }} ({{ movie.year }}) - IMDb Top 250{% endblock %}
@@ -36,5 +35,79 @@
             <p>{{ movie.description or 'No hay descripción disponible.' }}</p>
         </div>
     </div>
+
+    <!-- Sección de Recomendaciones -->
+    <div style="margin-top: 40px; border-top: 2px solid #ddd; padding-top: 20px;">
+        <h3>🎬 Películas que también te pueden gustar</h3>
+        <div id="recommendationsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-top: 15px;">
+            <!-- Las recomendaciones se cargarán aquí con JavaScript -->
+        </div>
+    </div>
 </div>
+
+<!-- Elemento oculto para pasar datos a JavaScript -->
+<div id="movieData" data-rank="{{ movie.rank }}" style="display: none;"></div>
+
+<script>
+// Cargar recomendaciones cuando la página se cargue
+document.addEventListener('DOMContentLoaded', function() {
+    // Obtener el rank del data attribute (forma segura)
+    const movieData = document.getElementById('movieData');
+    const movieRank = parseInt(movieData.getAttribute('data-rank'));
+    
+    loadRecommendations(movieRank);
+});
+
+function loadRecommendations(rank) {
+    fetch('/recommendations/' + rank)
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Error en la respuesta del servidor');
+            }
+            return response.json();
+        })
+        .then(data => {
+            displayRecommendations(data.recommendations);
+        })
+        .catch(error => {
+            console.error('Error cargando recomendaciones:', error);
+            document.getElementById('recommendationsContainer').innerHTML = 
+                '<p>Error cargando recomendaciones. Intenta recargar la página.</p>';
+        });
+}
+
+function displayRecommendations(recommendations) {
+    const container = document.getElementById('recommendationsContainer');
+    
+    if (!recommendations || recommendations.length === 0) {
+        container.innerHTML = '<p>No hay recomendaciones disponibles para esta película.</p>';
+        return;
+    }
+    
+    container.innerHTML = '';
+    
+    recommendations.forEach(movie => {
+        const movieElement = document.createElement('div');
+        movieElement.style.border = '1px solid #eee';
+        movieElement.style.padding = '10px';
+        movieElement.style.borderRadius = '5px';
+        movieElement.style.textAlign = 'center';
+        movieElement.style.background = '#f9f9f9';
+        
+        movieElement.innerHTML = `
+            ${movie.image_url && movie.image_url !== 'nan' ? 
+                '<img src="' + movie.image_url + '" alt="' + movie.title + '" style="width: 100px; height: 150px; object-fit: cover; border-radius: 5px;">' :
+                '<div style="width: 100px; height: 150px; background: #ddd; display: flex; align-items: center; justify-content: center; border-radius: 5px; margin: 0 auto;">🎬</div>'
+            }
+            <h4 style="margin: 10px 0 5px 0; font-size: 14px;">
+                <a href="/movies/${movie.rank}" style="text-decoration: none; color: #333;">${movie.title}</a>
+            </h4>
+            <p style="margin: 0; font-size: 12px; color: #666;">${movie.year}</p>
+            <p style="margin: 0; font-size: 12px; color: #666;">⭐ ${movie.rating}/10</p>
+        `;
+        
+        container.appendChild(movieElement);
+    });
+}
+</script>
 {% endblock %}

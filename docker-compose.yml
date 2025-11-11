@@ -1,4 +1,3 @@
-# docker-compose.yml
 version: '3.8'
 
 services:
@@ -16,12 +15,16 @@ services:
   postgres:
     image: postgres:13
     environment:
-      POSTGRES_DB: moviesdb
-      POSTGRES_USER: movieuser
-      POSTGRES_PASSWORD: moviepass123
+      POSTGRES_DB_FILE: /run/secrets/db_name
+      POSTGRES_USER_FILE: /run/secrets/db_username
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    secrets:
+      - db_name
+      - db_username
+      - db_password
     networks:
       - app-network
 
@@ -32,12 +35,24 @@ services:
       - ./data:/data
     environment:
       DATABASE_URL: postgresql://movieuser:moviepass123@postgres:5432/moviesdb
+    secrets:
+      - db_name
+      - db_username
+      - db_password
     expose:
       - "5000"
     depends_on:
       - postgres
     networks:
       - app-network
+
+secrets:
+  db_username:
+    file: ./secrets/db_username
+  db_password:
+    file: ./secrets/db_password
+  db_name:
+    file: ./secrets/db_name
 
 volumes:
   postgres_data:

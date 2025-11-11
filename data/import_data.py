@@ -1,4 +1,3 @@
-# data/import_data.py
 import pandas as pd
 import psycopg2
 
