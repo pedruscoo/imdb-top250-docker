@@ -1,8 +1,13 @@
 import os
 import psycopg2
+import redis
+import json
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
+
+# ✅ CORREGIDO: Usar 'redis-service' en Kubernetes
+redis_client = redis.Redis(host='redis-service', port=6379, db=0, decode_responses=True)
 
 def get_db_connection():
     try:
@@ -20,13 +25,15 @@ def get_db_connection():
         db_name = 'moviesdb'
         print(f"Using fallback: {e}")  # Para debug
     
+    # ✅ CORREGIDO: Usar 'postgres-service' en Kubernetes
     conn = psycopg2.connect(
-        host='postgres',
+        host='postgres-service',  # ← CAMBIADO de 'postgres' a 'postgres-service'
         database=db_name,
         user=db_user,
         password=db_password
     )
     return conn
+
 @app.route('/')
 def index():
     return render_template('index.html')
@@ -34,6 +41,20 @@ def index():
 @app.route('/movies')
 def list_movies():
     page = request.args.get('page', 1, type=int)
+    cache_key = f"movies_page_{page}"
+    
+    # Verificar cache
+    if redis_client:
+        try:
+            cached_data = redis_client.get(cache_key)
+            if cached_data:
+                print("✅ Sirviendo desde cache")
+                return jsonify(json.loads(cached_data))
+        except redis.ConnectionError:
+            print("⚠️  Redis no disponible, continuando sin cache")
+    
+    # Si no está en cache, consultar PostgreSQL
+    print("🔍 Consultando PostgreSQL...")
     per_page = 20
     offset = (page - 1) * per_page
     
@@ -58,7 +79,7 @@ def list_movies():
             'rank': row[0],
             'title': row[1],
             'year': row[2],
-            'rating': row[3],
+            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
             'duration': row[4],
             'genres': row[5],
             'certificate': row[6],
@@ -69,12 +90,21 @@ def list_movies():
     cur.close()
     conn.close()
     
-    return jsonify({
+    result = {
         'movies': movies,
         'total_pages': (total_movies + per_page - 1) // per_page,
         'current_page': page,
         'total_movies': total_movies
-    })
+    }
+    
+    # Guardar en cache (5 minutos)
+    if redis_client:
+        try:
+            redis_client.setex(cache_key, 300, json.dumps(result))
+        except redis.ConnectionError:
+            print("⚠️  No se pudo guardar en cache")
+    
+    return jsonify(result)
 
 @app.route('/movies/<int:rank>')
 def movie_detail(rank):
@@ -96,7 +126,7 @@ def movie_detail(rank):
             'rank': movie_data[0],
             'title': movie_data[1],
             'year': movie_data[2],
-            'rating': movie_data[3],
+            'rating': float(movie_data[3]) if movie_data[3] is not None else None,  # Convertir Decimal a float
             'duration': movie_data[4],
             'genres': movie_data[5],
             'certificate': movie_data[6],
@@ -136,7 +166,7 @@ def search_movies():
             'rank': row[0],
             'title': row[1],
             'year': row[2],
-            'rating': row[3],
+            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
             'duration': row[4],
             'genres': row[5]
         })
@@ -193,7 +223,7 @@ def get_recommendations(rank):
                         'rank': row[0],
                         'title': row[1],
                         'year': row[2],
-                        'rating': row[3],
+                        'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
                         'genres': row[4],
                         'image_url': row[5]
                     })
@@ -218,7 +248,7 @@ def get_recommendations(rank):
                 'rank': row[0],
                 'title': row[1],
                 'year': row[2],
-                'rating': row[3],
+                'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
                 'genres': row[4],
                 'image_url': row[5]
             })
@@ -230,6 +260,7 @@ def get_recommendations(rank):
     except Exception as e:
         print(f"Error en recomendaciones: {e}")
         return jsonify({'recommendations': []}), 500
+
 @app.route('/health')
 def health():
     return jsonify({'status': 'healthy'})

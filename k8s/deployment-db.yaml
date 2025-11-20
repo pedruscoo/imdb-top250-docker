@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres-deployment
+  namespace: movie-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+      - name: postgres
+        image: postgres:13
+        ports:
+        - containerPort: 5432
+        env:
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: db-name
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: db-username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: db-password
+        volumeMounts:
+        - name: postgres-storage
+          mountPath: /var/lib/postgresql/data
+        - name: init-script
+          mountPath: /docker-entrypoint-initdb.d
+      volumes:
+      - name: postgres-storage
+        persistentVolumeClaim:
+          claimName: postgres-pvc
+      - name: init-script
+        configMap:
+          name: postgres-init
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: movie-app
+data:
+  init.sql: |
+    CREATE TABLE IF NOT EXISTS movies (
+        rank INTEGER PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        year INTEGER,
+        rating DECIMAL(3,1),
+        duration VARCHAR(20),
+        genres TEXT,
+        certificate VARCHAR(20),
+        description TEXT,
+        imdb_url TEXT,
+        image_url TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_movies_title ON movies(title);
+    CREATE INDEX IF NOT EXISTS idx_movies_rating ON movies(rating);
+    CREATE INDEX IF NOT EXISTS idx_movies_year ON movies(year);
+    CREATE INDEX IF NOT EXISTS idx_movies_genres ON movies(genres);
+
