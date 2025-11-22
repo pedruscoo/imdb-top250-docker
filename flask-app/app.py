@@ -6,9 +6,24 @@ from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# ✅ CORREGIDO: Usar 'redis-service' en Kubernetes
-redis_client = redis.Redis(host='redis-service', port=6379, db=0, decode_responses=True)
+# Configuración de Redis (servicio adicional - solo cache)
+try:
+    redis_client = redis.Redis(
+        host='redis',
+        port=6379, 
+        db=0, 
+        decode_responses=True,
+        socket_connect_timeout=5,
+        retry_on_timeout=True
+    )
+    redis_client.ping()
+    print("✅ Conectado a Redis exitosamente")
+except redis.ConnectionError as e:
+    print(f"❌ Error conectando a Redis: {e}")
+    print("⚠️  Continuando sin cache de Redis")
+    redis_client = None
 
+# Conexión a PostgreSQL (BASE DE DATOS PRINCIPAL - obligatorio)
 def get_db_connection():
     try:
         with open('/run/secrets/db_username', 'r') as f:
@@ -17,17 +32,17 @@ def get_db_connection():
             db_password = f.read().strip()
         with open('/run/secrets/db_name', 'r') as f:
             db_name = f.read().strip()
-        print(f"Using secrets: user={db_user}, db={db_name}")  # Para debug
+        print(f"Using secrets: user={db_user}, db={db_name}")
     except FileNotFoundError as e:
         # Fallback para desarrollo sin secrets
         db_user = 'movieuser'
         db_password = 'moviepass123'
         db_name = 'moviesdb'
-        print(f"Using fallback: {e}")  # Para debug
+        print(f"Using fallback: {e}")
     
-    # ✅ CORREGIDO: Usar 'postgres-service' en Kubernetes
+    # CONEXIÓN PRINCIPAL A POSTGRESQL
     conn = psycopg2.connect(
-        host='postgres-service',  # ← CAMBIADO de 'postgres' a 'postgres-service'
+        host='postgres',
         database=db_name,
         user=db_user,
         password=db_password
@@ -36,24 +51,23 @@ def get_db_connection():
 
 @app.route('/')
 def index():
+    """Página principal - siempre sirve desde PostgreSQL"""
     return render_template('index.html')
 
 @app.route('/movies')
 def list_movies():
+    """Lista de películas - PostgreSQL como PRINCIPAL, Redis como cache"""
     page = request.args.get('page', 1, type=int)
     cache_key = f"movies_page_{page}"
     
-    # Verificar cache
+    # PRIMERO: Verificar cache (Redis - servicio adicional)
     if redis_client:
-        try:
-            cached_data = redis_client.get(cache_key)
-            if cached_data:
-                print("✅ Sirviendo desde cache")
-                return jsonify(json.loads(cached_data))
-        except redis.ConnectionError:
-            print("⚠️  Redis no disponible, continuando sin cache")
+        cached_data = redis_client.get(cache_key)
+        if cached_data:
+            print("✅ Sirviendo desde cache")
+            return jsonify(json.loads(cached_data))
     
-    # Si no está en cache, consultar PostgreSQL
+    # SEGUNDO: Consultar PostgreSQL (BASE DE DATOS PRINCIPAL)
     print("🔍 Consultando PostgreSQL...")
     per_page = 20
     offset = (page - 1) * per_page
@@ -61,11 +75,11 @@ def list_movies():
     conn = get_db_connection()
     cur = conn.cursor()
     
-    # Contar total de películas
+    # Contar total de películas desde PostgreSQL
     cur.execute('SELECT COUNT(*) FROM movies')
     total_movies = cur.fetchone()[0]
     
-    # Obtener películas paginadas
+    # Obtener películas paginadas desde PostgreSQL
     cur.execute('''
         SELECT rank, title, year, rating, duration, genres, certificate, description, image_url 
         FROM movies 
@@ -79,7 +93,7 @@ def list_movies():
             'rank': row[0],
             'title': row[1],
             'year': row[2],
-            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
+            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
             'duration': row[4],
             'genres': row[5],
             'certificate': row[6],
@@ -97,18 +111,16 @@ def list_movies():
         'total_movies': total_movies
     }
     
-    # Guardar en cache (5 minutos)
+    # TERCERO: Guardar en cache (Redis - servicio adicional OPCIONAL)
     if redis_client:
-        try:
-            redis_client.setex(cache_key, 300, json.dumps(result))
-        except redis.ConnectionError:
-            print("⚠️  No se pudo guardar en cache")
+        redis_client.setex(cache_key, 300, json.dumps(result))
     
     return jsonify(result)
 
 @app.route('/movies/<int:rank>')
 def movie_detail(rank):
-    conn = get_db_connection()
+    """Detalles de película - SOLO PostgreSQL (sin cache)"""
+    conn = get_db_connection()  # PostgreSQL principal
     cur = conn.cursor()
     
     cur.execute('''
@@ -126,7 +138,7 @@ def movie_detail(rank):
             'rank': movie_data[0],
             'title': movie_data[1],
             'year': movie_data[2],
-            'rating': float(movie_data[3]) if movie_data[3] is not None else None,  # Convertir Decimal a float
+            'rating': float(movie_data[3]) if movie_data[3] is not None else None,
             'duration': movie_data[4],
             'genres': movie_data[5],
             'certificate': movie_data[6],
@@ -140,10 +152,11 @@ def movie_detail(rank):
 
 @app.route('/search')
 def search_movies():
+    """Búsqueda de películas - SOLO PostgreSQL (sin cache)"""
     query = request.args.get('q', '')
     genre = request.args.get('genre', '')
     
-    conn = get_db_connection()
+    conn = get_db_connection()  # PostgreSQL principal
     cur = conn.cursor()
     
     sql = 'SELECT rank, title, year, rating, duration, genres FROM movies WHERE 1=1'
@@ -166,7 +179,7 @@ def search_movies():
             'rank': row[0],
             'title': row[1],
             'year': row[2],
-            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
+            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
             'duration': row[4],
             'genres': row[5]
         })
@@ -178,12 +191,12 @@ def search_movies():
 
 @app.route('/recommendations/<int:rank>')
 def get_recommendations(rank):
-    """Obtener películas recomendadas basadas en géneros similares"""
+    """Recomendaciones - SOLO PostgreSQL (sin cache)"""
     try:
-        conn = get_db_connection()
+        conn = get_db_connection()  # PostgreSQL principal
         cur = conn.cursor()
         
-        # Obtener géneros de la película actual
+        # Obtener géneros de la película actual desde PostgreSQL
         cur.execute('SELECT genres FROM movies WHERE rank = %s', (rank,))
         result = cur.fetchone()
         
@@ -197,7 +210,7 @@ def get_recommendations(rank):
         if current_genres and current_genres != 'nan':
             genre_list = [genre.strip() for genre in current_genres.split(',')]
         
-        # Si no hay géneros, devolver películas populares
+        # Si no hay géneros, devolver películas populares desde PostgreSQL
         if not genre_list:
             cur.execute('''
                 SELECT rank, title, year, rating, genres, image_url 
@@ -207,9 +220,9 @@ def get_recommendations(rank):
                 LIMIT 4
             ''', (rank,))
         else:
-            # Buscar películas con géneros similares
+            # Buscar películas con géneros similares desde PostgreSQL
             recommendations = []
-            for genre in genre_list[:2]:  # Usar los 2 primeros géneros
+            for genre in genre_list[:2]:
                 cur.execute('''
                     SELECT rank, title, year, rating, genres, image_url 
                     FROM movies 
@@ -223,7 +236,7 @@ def get_recommendations(rank):
                         'rank': row[0],
                         'title': row[1],
                         'year': row[2],
-                        'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
+                        'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
                         'genres': row[4],
                         'image_url': row[5]
                     })
@@ -248,7 +261,7 @@ def get_recommendations(rank):
                 'rank': row[0],
                 'title': row[1],
                 'year': row[2],
-                'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal a float
+                'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
                 'genres': row[4],
                 'image_url': row[5]
             })
@@ -263,7 +276,26 @@ def get_recommendations(rank):
 
 @app.route('/health')
 def health():
-    return jsonify({'status': 'healthy'})
+    """Health check - verifica conexiones"""
+    # Verificar PostgreSQL (PRINCIPAL)
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute('SELECT 1')
+        cur.close()
+        conn.close()
+        postgres_status = "healthy"
+    except Exception as e:
+        postgres_status = f"error: {e}"
+    
+    # Verificar Redis (ADICIONAL - opcional)
+    redis_status = "healthy" if redis_client and redis_client.ping() else "unavailable"
+    
+    return jsonify({
+        'status': 'healthy',
+        'postgres': postgres_status,
+        'redis': redis_status
+    })
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
