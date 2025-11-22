@@ -4,7 +4,7 @@ metadata:
   name: web-service
   namespace: movie-app
 spec:
-  type: LoadBalancer
+  type: ClusterIP
   selector:
     app: nginx
   ports:
