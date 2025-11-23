@@ -6,7 +6,7 @@ from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# Configuración de Redis (servicio adicional - solo cache)
+# Configuración de Redis 
 try:
     redis_client = redis.Redis(
         host='redis',
@@ -17,13 +17,13 @@ try:
         retry_on_timeout=True
     )
     redis_client.ping()
-    print("✅ Conectado a Redis exitosamente")
+    print("Conectado a Redis correctamente")
 except redis.ConnectionError as e:
-    print(f"❌ Error conectando a Redis: {e}")
-    print("⚠️  Continuando sin cache de Redis")
+    print(f"Error conectando a Redis: {e}")
+    print("Continuando sin cache de Redis")
     redis_client = None
 
-# Conexión a PostgreSQL (BASE DE DATOS PRINCIPAL - obligatorio)
+# Conexión a PostgreSQL 
 def get_db_connection():
     try:
         with open('/run/secrets/db_username', 'r') as f:
@@ -33,8 +33,8 @@ def get_db_connection():
         with open('/run/secrets/db_name', 'r') as f:
             db_name = f.read().strip()
         print(f"Using secrets: user={db_user}, db={db_name}")
+
     except FileNotFoundError as e:
-        # Fallback para desarrollo sin secrets
         db_user = 'movieuser'
         db_password = 'moviepass123'
         db_name = 'moviesdb'
@@ -51,23 +51,23 @@ def get_db_connection():
 
 @app.route('/')
 def index():
-    """Página principal - siempre sirve desde PostgreSQL"""
+    #Página principal
     return render_template('index.html')
 
 @app.route('/movies')
 def list_movies():
-    """Lista de películas - PostgreSQL como PRINCIPAL, Redis como cache"""
+    #Lista de películas
     page = request.args.get('page', 1, type=int)
     cache_key = f"movies_page_{page}"
     
-    # PRIMERO: Verificar cache (Redis - servicio adicional)
+    # PRIMERO: Verificar cache 
     if redis_client:
         cached_data = redis_client.get(cache_key)
         if cached_data:
-            print("✅ Sirviendo desde cache")
+            print("Sirviendo desde cache")
             return jsonify(json.loads(cached_data))
     
-    # SEGUNDO: Consultar PostgreSQL (BASE DE DATOS PRINCIPAL)
+    # SEGUNDO: Consultar PostgreSQL 
     print("🔍 Consultando PostgreSQL...")
     per_page = 20
     offset = (page - 1) * per_page
@@ -79,7 +79,7 @@ def list_movies():
     cur.execute('SELECT COUNT(*) FROM movies')
     total_movies = cur.fetchone()[0]
     
-    # Obtener películas paginadas desde PostgreSQL
+    # Obtener películas desde PostgreSQL
     cur.execute('''
         SELECT rank, title, year, rating, duration, genres, certificate, description, image_url 
         FROM movies 
@@ -111,7 +111,7 @@ def list_movies():
         'total_movies': total_movies
     }
     
-    # TERCERO: Guardar en cache (Redis - servicio adicional OPCIONAL)
+    # TERCERO: Guardar en cache
     if redis_client:
         redis_client.setex(cache_key, 300, json.dumps(result))
     
@@ -119,8 +119,7 @@ def list_movies():
 
 @app.route('/movies/<int:rank>')
 def movie_detail(rank):
-    """Detalles de película - SOLO PostgreSQL (sin cache)"""
-    conn = get_db_connection()  # PostgreSQL principal
+    conn = get_db_connection()  
     cur = conn.cursor()
     
     cur.execute('''
@@ -152,11 +151,10 @@ def movie_detail(rank):
 
 @app.route('/search')
 def search_movies():
-    """Búsqueda de películas - SOLO PostgreSQL (sin cache)"""
     query = request.args.get('q', '')
     genre = request.args.get('genre', '')
     
-    conn = get_db_connection()  # PostgreSQL principal
+    conn = get_db_connection() 
     cur = conn.cursor()
     
     sql = 'SELECT rank, title, year, rating, duration, genres FROM movies WHERE 1=1'
@@ -179,7 +177,7 @@ def search_movies():
             'rank': row[0],
             'title': row[1],
             'year': row[2],
-            'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
+            'rating': float(row[3]) if row[3] is not None else None, 
             'duration': row[4],
             'genres': row[5]
         })
@@ -193,10 +191,9 @@ def search_movies():
 def get_recommendations(rank):
     """Recomendaciones - SOLO PostgreSQL (sin cache)"""
     try:
-        conn = get_db_connection()  # PostgreSQL principal
+        conn = get_db_connection()  
         cur = conn.cursor()
-        
-        # Obtener géneros de la película actual desde PostgreSQL
+
         cur.execute('SELECT genres FROM movies WHERE rank = %s', (rank,))
         result = cur.fetchone()
         
@@ -205,12 +202,11 @@ def get_recommendations(rank):
         
         current_genres = result[0] or ""
         
-        # Extraer géneros individuales
         genre_list = []
         if current_genres and current_genres != 'nan':
             genre_list = [genre.strip() for genre in current_genres.split(',')]
         
-        # Si no hay géneros, devolver películas populares desde PostgreSQL
+        
         if not genre_list:
             cur.execute('''
                 SELECT rank, title, year, rating, genres, image_url 
@@ -220,7 +216,7 @@ def get_recommendations(rank):
                 LIMIT 4
             ''', (rank,))
         else:
-            # Buscar películas con géneros similares desde PostgreSQL
+            
             recommendations = []
             for genre in genre_list[:2]:
                 cur.execute('''
@@ -236,12 +232,12 @@ def get_recommendations(rank):
                         'rank': row[0],
                         'title': row[1],
                         'year': row[2],
-                        'rating': float(row[3]) if row[3] is not None else None,  # Convertir Decimal
+                        'rating': float(row[3]) if row[3] is not None else None,  
                         'genres': row[4],
                         'image_url': row[5]
                     })
             
-            # Eliminar duplicados y limitar a 4 recomendaciones
+            #4 recomendaciones
             unique_recommendations = []
             seen_ranks = set()
             
@@ -277,7 +273,7 @@ def get_recommendations(rank):
 @app.route('/health')
 def health():
     """Health check - verifica conexiones"""
-    # Verificar PostgreSQL (PRINCIPAL)
+    
     try:
         conn = get_db_connection()
         cur = conn.cursor()
@@ -288,7 +284,6 @@ def health():
     except Exception as e:
         postgres_status = f"error: {e}"
     
-    # Verificar Redis (ADICIONAL - opcional)
     redis_status = "healthy" if redis_client and redis_client.ping() else "unavailable"
     
     return jsonify({

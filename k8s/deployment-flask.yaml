@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
       - name: flask-app
-        image: pedruscoo/movie-flask-app:latest  # ← TU IMAGEN REAL
+        image: pedruscoo/movie-flask-app:latest 
         ports:
         - containerPort: 5000
         env:
