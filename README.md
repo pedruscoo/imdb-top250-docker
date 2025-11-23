@@ -27,10 +27,11 @@ En mi caso he decidido crear una aplicación web sobre las mejores 250 película
 ### Docker
 
 #### Clonar y desplegar
-
+```bash
 git clone https://github.com/pedruscoo/proyecto-Sysadmin
 cd proyecto-Sysadmin
 docker compose up -d
+```
 
 #### Cargar datos (por primera vez)
 ```bash
