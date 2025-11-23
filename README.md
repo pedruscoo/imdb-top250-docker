@@ -15,7 +15,6 @@ En mi caso he decidido crear una aplicación web sobre las mejores 250 película
 
 - [X] Desarrollar una aplicacion web.
   - [X] Usable desde un navegador.
-  - [X] Los datos de la BBDD deben almacenarse fuera, en un contenedor.
 - [X] Crear imágenes Docker propias.
   - [X] Se deben subir a Docker Hub.
 - [X] Crear un entorno Docker Compose.
