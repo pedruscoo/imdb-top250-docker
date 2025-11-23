@@ -1,9 +1,9 @@
 # CineData - Catálogo de Películas IMDb
 
 Trabajo hecho por Gorka Piedra
-##  Despliegue Rápido (Copiar y Pegar)
+##  Despliegue Rápido 
 
-### 1. Clonar y desplegar
+### Clonar y desplegar
 git clone https://github.com/pedruscoo/proyecto-Sysadmin
 cd proyecto-Sysadmin
 docker compose up -d
