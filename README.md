@@ -1,6 +1,6 @@
 # CineData - Catálogo de Películas IMDb
 
-Trabajo hecho por Gorka Piedra
+Autor: Gorka Piedra Barandiaran
 ##  Despliegue Rápido 
 
 ### Clonar y desplegar
