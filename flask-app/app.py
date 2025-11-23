@@ -68,7 +68,7 @@ def list_movies():
             return jsonify(json.loads(cached_data))
     
     # SEGUNDO: Consultar PostgreSQL 
-    print("🔍 Consultando PostgreSQL...")
+    print("Consultando PostgreSQL...")
     per_page = 20
     offset = (page - 1) * per_page
     
@@ -189,7 +189,7 @@ def search_movies():
 
 @app.route('/recommendations/<int:rank>')
 def get_recommendations(rank):
-    """Recomendaciones - SOLO PostgreSQL (sin cache)"""
+    #Recomendaciones
     try:
         conn = get_db_connection()  
         cur = conn.cursor()
@@ -272,7 +272,6 @@ def get_recommendations(rank):
 
 @app.route('/health')
 def health():
-    """Health check - verifica conexiones"""
     
     try:
         conn = get_db_connection()
