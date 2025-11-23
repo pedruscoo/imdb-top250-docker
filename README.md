@@ -1,6 +1,7 @@
 # AS-Proyecto
 
 Proyecto de la asignatura de Administración de Sistemas 2025-2026
+
 Autor: Gorka Piedra Barandiaran
 
 
