@@ -79,4 +79,11 @@ kubectl apply -f k8s/deployment-web.yaml
 # 5. Aplicar ingress
 kubectl apply -f k8s/ingress.yaml
 ```
+#### Obtener IP
+```bash
+minikube start
+```
+#### Acceder a la aplicación
+Abrir en navegador: http://[IP]
+
 
