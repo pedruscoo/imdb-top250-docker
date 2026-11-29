@@ -19,7 +19,7 @@ Aplicación web fullstack sobre las **250 mejores películas según IMDb**, est�
 
 #### Clonar y desplegar
 ```bash
-git clone https://github.com/pedruscoo/proyecto-Sysadmin
+git clone https://github.com/pedruscoo/imdb-top250-docker
 cd proyecto-Sysadmin
 docker compose up -d
 ```
