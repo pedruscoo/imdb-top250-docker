@@ -1,26 +1,17 @@
-# AS-Proyecto
+# IMDb Top 250 — Arquitectura Cloud-Native con Docker y Kubernetes
 
-Proyecto de la asignatura de Administración de Sistemas 2025-2026
-
-Autor: Gorka Piedra Barandiaran
-
+**Autor:** Gorka Piedra Barandiaran
 
 ## Introducción
 
-La tarea propuesta es la de crear una aplicación web funcional con temática libre.
+Aplicación web fullstack sobre las **250 mejores películas según IMDb**, está montada como una arquitectura de 4 servicios con **Docker Compose** y cuenta con su despliegue equivalente en **Kubernetes**.
 
-En mi caso he decidido crear una aplicación web sobre las mejores 250 películas según IMDb.
+## Qué incluye el proyecto
 
-## Tareas
-
-- [X] Desarrollar una aplicacion web.
-  - [X] Usable desde un navegador.
-- [X] Crear imágenes Docker propias.
-  - [X] Se deben subir a Docker Hub.
-- [X] Crear un entorno Docker Compose.
-- [X] Despliegue Kubernetes equivalente
-- [X] Incluir más funcionalidades en la aplicación mediante imágenes adicionales
-- [X] Utilizar funcionalidades Docker/Kubernetes no vistas en clase
+* **Aplicación web y API (Flask + Nginx):** Nginx funciona como proxy inverso delante de una aplicación en Flask que sirve las vistas HTML y endpoints JSON para el catálogo paginado, búsqueda por título/género y recomendaciones.
+* **Base de datos y caché (PostgreSQL + Redis):** Almacenamiento en PostgreSQL con volúmenes persistentes y caché en memoria con Redis para acelerar las consultas.
+* **Docker Compose:** Imagen propia de Flask subida a Docker Hub junto a contenedores de Nginx, PostgreSQL y Redis, comunicados en una red interna y con credenciales gestionadas mediante secrets.
+* **Kubernetes:** Despliegue equivalente con Namespace, Deployments, Services, PersistentVolumeClaim, ConfigMaps, Secrets e Ingress.
 
 ## Funcionamiento
 
